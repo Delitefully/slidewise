@@ -238,6 +238,19 @@ private final class FakeMultitouch: @unchecked Sendable {
         #expect(fake.running == [10, 20])
     }
 
+    /// After sleep no notification follows, so the start itself tries again.
+    @Test func aTrackpadThatIsNotReadyAtTheStartIsTriedAgain() async throws {
+        var asleep = FakeMultitouch.external
+        asleep.starts = false
+        let fake = FakeMultitouch([FakeMultitouch.builtIn, asleep])
+        let source = source(fake)
+        #expect(source.start() == [builtIn])
+        fake.connected = [FakeMultitouch.builtIn, FakeMultitouch.external]
+        try await Task.sleep(for: .milliseconds(1500))
+        #expect(received.changes == [[builtIn, external]])
+        #expect(fake.running == [10, 20])
+    }
+
     @Test func aMouseIsNotATrackpad() {
         let mouse = FakeMultitouch.Model(service: 30, width: 5152, height: 9056, isMouse: true)
         let fake = FakeMultitouch([mouse, FakeMultitouch.external])

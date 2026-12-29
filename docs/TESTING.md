@@ -8,7 +8,7 @@ Checked on December 25, 2026 with a MacBook Air (M4) and macOS 27. Update this f
 | --- | --- |
 | Gesture recognition, directions, cancellation, conflicts and the room each gesture has | 57 Rust tests with synthetic sequences, including random ones |
 | Configuration, migration from version 1, profiles, undo, placing zones, selecting and cancelling in the radial menu, and the C interface | 76 Swift tests |
-| Several trackpads: starting each once, connecting, disconnecting, sizes and separate gestures | 17 Swift tests with a stand-in for the private framework |
+| Several trackpads: starting each once, connecting, disconnecting, sizes and separate gestures | 19 Swift tests, 11 of them with a stand-in for the private framework |
 | Holding and releasing the pointer, rewriting clicks | Swift tests that call the event handler directly, without a real tap |
 | All 244 strings are translated | `scripts/strings.py check` |
 | Appearance in light, dark, English and Spanish | Views rendered to images |

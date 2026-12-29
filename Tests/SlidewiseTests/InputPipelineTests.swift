@@ -297,6 +297,21 @@ import Testing
         #expect(try deliver(.leftMouseUp) == .leftMouseUp)
     }
 
+    /// With Tap to Click the button arrives after the lift. The finger resting
+    /// in a click zone of the other trackpad must not take it.
+    @Test func aTapToClickBelongsToTheTrackpadJustLifted() throws {
+        connectBothTrackpads()
+        touch(0.8, 0.95, on: 1)
+        touch(0.3, 0.3, on: 2)
+        touch(0.8, 0.95, on: 1)
+        lift(on: 2)
+        #expect(try deliver(.leftMouseDown) == .leftMouseDown)
+        #expect(try deliver(.leftMouseUp) == .leftMouseUp)
+        usleep(400_000)
+        #expect(try deliver(.leftMouseDown) == .rightMouseDown)
+        #expect(try deliver(.leftMouseUp) == .rightMouseUp)
+    }
+
     @Test func testModeShowsOneTrackpadAtATime() {
         final class Shown: @unchecked Sendable {
             let lock = NSLock()

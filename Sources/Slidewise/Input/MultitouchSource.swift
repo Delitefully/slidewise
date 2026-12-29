@@ -181,7 +181,12 @@ final class MultitouchSource: @unchecked Sendable {
             isObserving = true
             library.observeChanges { [weak self] in self?.devicesChanged() }
         }
-        scan(library)
+        if !scan(library) {
+            // Nothing is notified when one is only slow to wake.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+                self?.devicesChanged()
+            }
+        }
         return trackpads
     }
 
@@ -208,8 +213,10 @@ final class MultitouchSource: @unchecked Sendable {
     }
 
     /// Registers the devices that are new and drops the ones that are gone.
-    private func scan(_ library: MultitouchLibrary) {
-        guard let list = library.createList()?.takeRetainedValue() else { return }
+    /// Returns whether all of them started.
+    @discardableResult
+    private func scan(_ library: MultitouchLibrary) -> Bool {
+        guard let list = library.createList()?.takeRetainedValue() else { return true }
         let devices = (0..<CFArrayGetCount(list)).compactMap { index -> (UInt64, MTDeviceRef)? in
             guard let pointer = CFArrayGetValueAtIndex(list, index) else { return nil }
             let device = MTDeviceRef(mutating: pointer)
@@ -217,12 +224,14 @@ final class MultitouchSource: @unchecked Sendable {
         }
         let connected = Set(devices.map(\.0))
         for id in registrations.keys where !connected.contains(id) { remove(id, library) }
+        var haveAllStarted = true
         for (id, device) in devices where registrations[id] == nil && !library.isMouse(device) {
-            add(id, device, library)
+            if !add(id, device, library) { haveAllStarted = false }
         }
+        return haveAllStarted
     }
 
-    private func add(_ id: UInt64, _ device: MTDeviceRef, _ library: MultitouchLibrary) {
+    private func add(_ id: UInt64, _ device: MTDeviceRef, _ library: MultitouchLibrary) -> Bool {
         let registration = Registration(
             source: self, device: device,
             trackpad: Trackpad(id: id, size: Self.size(of: device, library)),
@@ -238,11 +247,12 @@ final class MultitouchSource: @unchecked Sendable {
             log.error("A trackpad did not start")
             library.unregister(device, Self.callback)
             readable.withLock { _ = $0.remove(id) }
-            return
+            return false
         }
         registrations[id] = registration
         let size = registration.trackpad.size
         log.notice("Trackpad ready: \(size.width) x \(size.height) mm")
+        return true
     }
 
     private func remove(_ id: Trackpad.ID, _ library: MultitouchLibrary) {

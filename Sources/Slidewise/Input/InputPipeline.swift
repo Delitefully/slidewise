@@ -37,6 +37,8 @@ final class InputPipeline: @unchecked Sendable {
         /// When the first finger landed, for the current touch or the last one.
         var touchBegan: TimeInterval = 0
         var lastFrame: TimeInterval = 0
+        /// When the last finger lifted.
+        var lifted: TimeInterval = 0
 
         var isArmed: Bool { output?.isArmed ?? false }
         var isCapturing: Bool { output?.isCapturing ?? false }
@@ -45,6 +47,8 @@ final class InputPipeline: @unchecked Sendable {
     /// Without contact frames for this long, the pointer is always released.
     private static let captureTimeout: TimeInterval = 0.3
     private static let typingGuard: TimeInterval = 0.25
+    /// How long after a lift Tap to Click may report it, as in the engine.
+    private static let clickAfterLift: TimeInterval = 0.35
     /// Inertial scrolling may continue after a captured two-finger slide.
     private static let momentumTimeout: TimeInterval = 2
 
@@ -140,6 +144,7 @@ final class InputPipeline: @unchecked Sendable {
             guard var surface = surfaces[id] else { return [] }
             surface.lastFrame = now
             let begins = !surface.isTouching && !contacts.isEmpty
+            if surface.isTouching, contacts.isEmpty { surface.lifted = now }
             surface.isTouching = !contacts.isEmpty
             if begins {
                 surface.touchBegan = now
@@ -180,10 +185,13 @@ final class InputPipeline: @unchecked Sendable {
         }
     }
 
-    /// The trackpad touched last, of those with a touch or a recent lift.
-    /// Call with the lock held.
+    /// The trackpad touched last, of those with a touch or a recent lift, whose
+    /// click may still arrive. Call with the lock held.
     private var currentSurface: Trackpad.ID? {
-        surfaces.filter { $0.value.isTouching || $0.value.isArmed }
+        let now = Self.now
+        return surfaces.filter {
+            $0.value.isTouching || now - $0.value.lifted <= Self.clickAfterLift
+        }
             .max { $0.value.touchBegan < $1.value.touchBegan }?.key
     }
 
